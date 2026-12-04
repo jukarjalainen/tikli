@@ -148,7 +148,7 @@ class _ObservationFormScreenState extends State<ObservationFormScreen> {
                                                 ),
                                               );
                                           context.read<SpeciesListBloc>().add(
-                                            SpeciesSelectionToggled(species.id),
+                                            SpeciesSelectionRemoved(species.id),
                                           );
                                         },
                                         child: Container(

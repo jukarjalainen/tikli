@@ -16,6 +16,7 @@ class SpeciesListBloc extends Bloc<SpeciesListEvent, SpeciesListState> {
       super(const SpeciesListState()) {
     on<SpeciesListRequested>(_onRequested);
     on<SpeciesSelectionToggled>(_onSelectionToggled);
+    on<SpeciesSelectionRemoved>(_onSelectionRemoved);
     on<SpeciesSelectionCleared>(_onSelectionCleared);
   }
 
@@ -49,6 +50,18 @@ class SpeciesListBloc extends Bloc<SpeciesListEvent, SpeciesListState> {
     } else {
       updated.add(event.speciesId);
     }
+    emit(state.copyWith(selectedSpeciesIds: updated));
+  }
+
+  void _onSelectionRemoved(
+    SpeciesSelectionRemoved event,
+    Emitter<SpeciesListState> emit,
+  ) {
+    if (!state.selectedSpeciesIds.contains(event.speciesId)) {
+      return;
+    }
+    final updated = Set<String>.from(state.selectedSpeciesIds)
+      ..remove(event.speciesId);
     emit(state.copyWith(selectedSpeciesIds: updated));
   }
 

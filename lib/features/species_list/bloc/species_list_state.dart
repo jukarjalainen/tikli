@@ -38,4 +38,21 @@ class SpeciesListState extends Equatable {
   ];
 
   bool get hasSelection => selectedSpeciesIds.isNotEmpty;
+
+  /// The selected species, in list order.
+  List<Species> get selectedSpecies =>
+      species
+          .where((species) => selectedSpeciesIds.contains(species.id))
+          .toList();
+
+  /// The selected species with [extra] added last, unless it is already
+  /// selected. Used to take a species from the "Rari" dialog along with the
+  /// species picked from the list.
+  List<Species> selectedSpeciesWith(Species extra) {
+    final selected = selectedSpecies;
+    if (selected.any((species) => species.id == extra.id)) {
+      return selected;
+    }
+    return [...selected, extra];
+  }
 }

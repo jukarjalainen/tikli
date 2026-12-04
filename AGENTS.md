@@ -28,6 +28,11 @@ This is a cross-platform Flutter application named "tikli" using Flutter 3.7+ wi
 
 ## Development Workflows
 
+- Start every work in a new feature branch
+- Name the branch starting with "issue-<issue number>-title"
+- If there is no issue, come up with a branch title
+- Do not make any changes to main directly
+
 ### Build & Run Commands
 ```bash
 # Development

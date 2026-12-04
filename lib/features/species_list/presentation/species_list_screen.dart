@@ -26,10 +26,14 @@ class SpeciesListScreen extends StatelessWidget {
     );
 
     if (rareSpecies != null && context.mounted) {
-      // Navigate to observation form with the rare species
+      // Open the form with the species selected from the list plus the rarity.
+      final selected = context
+          .read<SpeciesListBloc>()
+          .state
+          .selectedSpeciesWith(rareSpecies);
       Navigator.of(
         context,
-      ).pushNamed(AppRoutes.observationForm, arguments: [rareSpecies]);
+      ).pushNamed(AppRoutes.observationForm, arguments: selected);
     }
   }
 
@@ -108,10 +112,7 @@ class SpeciesListScreen extends StatelessWidget {
   }
 
   void _onConfirmSelection(BuildContext context, SpeciesListState state) {
-    final selected =
-        state.species
-            .where((species) => state.selectedSpeciesIds.contains(species.id))
-            .toList();
+    final selected = state.selectedSpecies;
     if (selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Valitse ainakin yksi laji.')),

@@ -96,3 +96,13 @@ class ObservationFormCustomListAdded extends ObservationFormEvent {
   @override
   List<Object?> get props => [name];
 }
+
+/// The custom lists changed, or finished loading.
+class _ObservationFormCustomListsChanged extends ObservationFormEvent {
+  const _ObservationFormCustomListsChanged(this.snapshot);
+
+  final CustomListsSnapshot snapshot;
+
+  @override
+  List<Object?> get props => [snapshot];
+}

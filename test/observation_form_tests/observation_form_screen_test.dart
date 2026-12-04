@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:tikli/core/enums/observation_type.dart';
 import 'package:tikli/core/repositories/custom_list_repository.dart';
 import 'package:tikli/core/repositories/species_repository.dart';
 import 'package:tikli/core/services/location_service.dart';
@@ -123,6 +124,44 @@ void main() {
     expect(map.contains(buttonRect.center), isTrue);
     expect(buttonRect.center.dx, greaterThan(map.center.dx));
     expect(buttonRect.center.dy, lessThan(map.center.dy));
+    await closeForm(tester);
+  });
+
+  testWidgets('preselects the custom list with the most recent observation', (
+    tester,
+  ) async {
+    customLists.dispose();
+    customLists = fakeCustomListRepository(
+      customLists: [pihapinna, mokki],
+      activeCustomListId: 'pihapinna',
+    );
+    observations.replaceAll([
+      testObservation(
+        'piha',
+        DateTime(2026, 5, 1),
+        type: ObservationType.custom,
+        customListId: 'pihapinna',
+      ),
+      testObservation(
+        'mokki',
+        DateTime(2026, 5, 20),
+        type: ObservationType.custom,
+        customListId: 'mokki',
+      ),
+    ]);
+
+    await pumpForm(tester);
+    await tester.pump();
+
+    final picker = find.byKey(const Key('customListPicker'));
+    expect(
+      find.descendant(of: picker, matching: find.text('Mökki')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: picker, matching: find.text('Pihapinna')),
+      findsNothing,
+    );
     await closeForm(tester);
   });
 

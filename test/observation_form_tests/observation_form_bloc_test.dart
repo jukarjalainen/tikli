@@ -122,6 +122,93 @@ void main() {
     expect(observations.getAll(), isEmpty);
   });
 
+  test('preselects the list with the most recent observation', () {
+    observations.replaceAll([
+      testObservation(
+        'piha',
+        DateTime(2026, 5, 1),
+        type: ObservationType.custom,
+        customListId: 'pihapinna',
+      ),
+      testObservation(
+        'mokki',
+        DateTime(2026, 5, 20),
+        type: ObservationType.custom,
+        customListId: 'mokki',
+      ),
+    ]);
+
+    expect(createBloc().state.selectedCustomList, mokki);
+  });
+
+  test(
+    'a backdated observation does not change the preselected list',
+    () async {
+      observations.replaceAll([
+        testObservation(
+          'piha',
+          DateTime(2026, 6, 2),
+          type: ObservationType.custom,
+          customListId: 'pihapinna',
+        ),
+      ]);
+
+      // Saved with the form's time, June 1st, so before the Pihapinna one.
+      await saveCustomListObservation(
+        prepare:
+            (bloc) =>
+                bloc.add(const ObservationFormCustomListSelected('mokki')),
+      );
+
+      expect(customLists.current!.activeId, 'mokki');
+      expect(createBloc().state.selectedCustomList, pihapinna);
+    },
+  );
+
+  test('preselects the default list once the lists have loaded', () async {
+    customLists.dispose();
+    customLists = fakeCustomListRepository(
+      customLists: [pihapinna, mokki],
+      activeCustomListId: 'pihapinna',
+    );
+    observations.replaceAll([
+      testObservation(
+        'mokki',
+        DateTime(2026, 5, 20),
+        type: ObservationType.custom,
+        customListId: 'mokki',
+      ),
+    ]);
+    final bloc = createBloc();
+    expect(bloc.state.customLists, isEmpty);
+    expect(bloc.state.selectedCustomListId, isNull);
+
+    await settle();
+    await settle();
+
+    expect(bloc.state.customLists, [pihapinna, mokki]);
+    expect(bloc.state.selectedCustomList, mokki);
+  });
+
+  test(
+    'a list created in the form stays picked when the lists update',
+    () async {
+      final bloc =
+          createBloc()..add(const ObservationFormCustomListSelected('mokki'));
+      await settle();
+
+      bloc.add(const ObservationFormCustomListAdded('Työmatka'));
+      await settle();
+      await settle();
+      final tyomatka = bloc.state.selectedCustomList!;
+      expect(tyomatka.name, 'Työmatka');
+
+      await settle();
+      expect(bloc.state.selectedCustomList, tyomatka);
+      expect(bloc.state.customLists, [pihapinna, mokki, tyomatka]);
+    },
+  );
+
   test('saves to the preselected custom list', () async {
     await saveCustomListObservation();
 

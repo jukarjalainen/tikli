@@ -1,6 +1,8 @@
 // BLoC managing the state and logic of the observation input form.
 // Handles validation, duplicate prevention, and formatting before saving via ObservationRepository.
 
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:latlong2/latlong.dart';
@@ -12,6 +14,7 @@ import '../../../core/repositories/observation_repository.dart';
 import '../../../core/repositories/custom_list_repository.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/services/reverse_geocoding_service.dart';
+import '../../../core/utils/default_custom_list.dart';
 
 part 'observation_form_event.dart';
 part 'observation_form_state.dart';
@@ -36,9 +39,13 @@ class ObservationFormBloc
            position: initialPosition,
            timestamp: initialTimestamp ?? DateTime.now(),
            customLists: customListRepository.current?.lists ?? const [],
-           selectedCustomListId: customListRepository.current?.activeId,
+           selectedCustomListId: _defaultCustomListId(
+             observationRepository,
+             customListRepository.current,
+           ),
          ),
        ) {
+    on<_ObservationFormCustomListsChanged>(_onCustomListsChanged);
     on<ObservationFormLocationRequested>(_onLocationRequested);
     on<ObservationTypeToggled>(_onTypeToggled);
     on<ObservationFormTimestampChanged>(_onTimestampChanged);
@@ -50,12 +57,41 @@ class ObservationFormBloc
     on<ObservationFormCustomListSelected>(_onCustomListSelected);
     on<ObservationFormCustomListAdded>(_onCustomListAdded);
     on<ObservationFormSubmitted>(_onSubmitted);
+    // The lists may still be loading when the form opens.
+    _customListsSubscription = customListRepository.watch().listen(
+      (snapshot) => add(_ObservationFormCustomListsChanged(snapshot)),
+    );
   }
 
   final ObservationRepository _observationRepository;
   final CustomListRepository _customListRepository;
   final LocationService _locationService;
   final ReverseGeocodingService _reverseGeocodingService;
+  late final StreamSubscription<CustomListsSnapshot> _customListsSubscription;
+
+  static String? _defaultCustomListId(
+    ObservationRepository observationRepository,
+    CustomListsSnapshot? snapshot,
+  ) {
+    if (snapshot == null) return null;
+    return defaultCustomListId(observationRepository.getAll(), snapshot);
+  }
+
+  /// Keeps the lists up to date, and preselects the default list unless one
+  /// is already picked.
+  void _onCustomListsChanged(
+    _ObservationFormCustomListsChanged event,
+    Emitter<ObservationFormState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        customLists: event.snapshot.lists,
+        selectedCustomListId:
+            state.selectedCustomListId ??
+            _defaultCustomListId(_observationRepository, event.snapshot),
+      ),
+    );
+  }
 
   Future<void> _onLocationRequested(
     ObservationFormLocationRequested event,
@@ -370,7 +406,8 @@ class ObservationFormBloc
       }
       if (customListId != null &&
           state.selectedTypes.contains(ObservationType.custom)) {
-        // Preselect the same custom list next time.
+        // Remember the list last saved to. The form preselects it when no
+        // list has a later observation.
         await _customListRepository.setActive(customListId);
       }
       emit(state.copyWith(status: ObservationFormStatus.success));
@@ -382,5 +419,11 @@ class ObservationFormBloc
         ),
       );
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _customListsSubscription.cancel();
+    return super.close();
   }
 }

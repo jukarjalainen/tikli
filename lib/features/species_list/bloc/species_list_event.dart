@@ -20,6 +20,16 @@ class SpeciesSelectionToggled extends SpeciesListEvent {
   List<Object?> get props => [speciesId];
 }
 
+/// Removes a species from the selection. Does nothing if it is not selected.
+class SpeciesSelectionRemoved extends SpeciesListEvent {
+  const SpeciesSelectionRemoved(this.speciesId);
+
+  final String speciesId;
+
+  @override
+  List<Object?> get props => [speciesId];
+}
+
 class SpeciesSelectionCleared extends SpeciesListEvent {
   const SpeciesSelectionCleared();
 }

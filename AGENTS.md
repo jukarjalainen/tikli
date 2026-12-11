@@ -124,6 +124,7 @@ provider: ^6.0.0               # State management
 ### Testing
 - For every new feature, suggest a corresponding widget test and unit test for the business logic.
 - For a new or changed user flow, add or update a scenario in `integration_test/app_e2e_test.dart`, written with the steps in `integration_test/support/tikli_robot.dart`.
+- GitHub Actions (`.github/workflows/tests.yml`) runs `flutter test` and the end-to-end tests on Windows for every pull request and every push to main. Keep both passing.
 - Use `WidgetTester` for widget tests
 - `pumpWidget()` to build widgets
 - `pump()` to trigger frames after interactions

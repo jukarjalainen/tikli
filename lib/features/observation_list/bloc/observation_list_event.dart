@@ -55,3 +55,12 @@ class ObservationListObservationDeleted extends ObservationListEvent {
   @override
   List<Object?> get props => [id];
 }
+
+/// The user confirmed deleting the list open on the page.
+///
+/// A custom list is deleted with its observations. The yearly and life lists
+/// stay: the observations of the yearly list of the shown year, or of the life
+/// list, are deleted.
+class ObservationListShownListDeleted extends ObservationListEvent {
+  const ObservationListShownListDeleted();
+}

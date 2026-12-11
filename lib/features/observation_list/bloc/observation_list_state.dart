@@ -41,6 +41,7 @@ class ObservationListState extends Equatable {
     bool clearSelectedYear = false,
     List<CustomList>? customLists,
     String? activeCustomListId,
+    bool clearActiveCustomList = false,
     String? selectedCustomListId,
     bool clearSelectedCustomList = false,
     String? errorMessage,
@@ -53,7 +54,10 @@ class ObservationListState extends Equatable {
       selectedYear:
           clearSelectedYear ? null : (selectedYear ?? this.selectedYear),
       customLists: customLists ?? this.customLists,
-      activeCustomListId: activeCustomListId ?? this.activeCustomListId,
+      activeCustomListId:
+          clearActiveCustomList
+              ? null
+              : (activeCustomListId ?? this.activeCustomListId),
       selectedCustomListId:
           clearSelectedCustomList
               ? null
@@ -124,17 +128,37 @@ class ObservationListState extends Equatable {
     final seenSpeciesIds = <String>{};
     return [
       for (final observation in observations)
-        if (observation.type == type &&
-            switch (type) {
-              ObservationType.yearly =>
-                observation.timestamp?.year == shownYear,
-              ObservationType.custom =>
-                observation.customListId == shownCustomListId,
-              ObservationType.life => true,
-            } &&
+        if (_isInShownList(observation, type) &&
             seenSpeciesIds.add(observation.species.id))
           observation,
     ];
+  }
+
+  /// Every observation of the list open on the page, the same species
+  /// possibly more than once: what deleting that list removes.
+  List<Observation> get observationsInShownList => [
+    for (final observation in observations)
+      if (_isInShownList(observation, filterType)) observation,
+  ];
+
+  /// Whether the page's menu offers to delete the list it shows. A custom
+  /// list can be deleted even while it is empty; the yearly and life lists
+  /// stay, so deleting them only makes sense when they have observations.
+  bool get canDeleteShownList =>
+      filterType == ObservationType.custom
+          ? shownCustomList != null
+          : observationsInShownList.isNotEmpty;
+
+  /// Whether [observation] belongs to the list of [type] the page shows: the
+  /// yearly list of [shownYear], the life list or the custom list
+  /// [shownCustomListId].
+  bool _isInShownList(Observation observation, ObservationType type) {
+    if (observation.type != type) return false;
+    return switch (type) {
+      ObservationType.yearly => observation.timestamp?.year == shownYear,
+      ObservationType.custom => observation.customListId == shownCustomListId,
+      ObservationType.life => true,
+    };
   }
 
   @override

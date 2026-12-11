@@ -262,4 +262,121 @@ void main() {
     await selectYear(2026);
     expect(shownIds(), ['last-year']);
   });
+
+  group('deleting the shown list', () {
+    List<String> remainingIds() =>
+        repository.getAll().map((observation) => observation.id).toList();
+
+    test('deletes a custom list with its observations', () async {
+      now = newYearsDay;
+      await startBloc([
+        testObservation(
+          'home-1',
+          DateTime(2026, 6, 1),
+          type: ObservationType.custom,
+        ),
+        testObservation(
+          'home-2',
+          DateTime(2026, 6, 2),
+          species: tikli,
+          type: ObservationType.custom,
+        ),
+        testObservation(
+          'cabin',
+          DateTime(2026, 7, 1),
+          type: ObservationType.custom,
+          customListId: mokki.id,
+        ),
+        lastYears,
+      ], lastUsedCustomListId: 'pihapinna');
+      await send(const ObservationListFilterChanged(ObservationType.custom));
+
+      await send(const ObservationListShownListDeleted());
+
+      expect(remainingIds(), ['cabin', 'last-year']);
+      expect(customLists.current!.lists.map((list) => list.id), [mokki.id]);
+      expect(bloc.state.customLists.map((list) => list.id), [mokki.id]);
+      expect(bloc.state.activeCustomListId, isNull);
+      expect(bloc.state.shownCustomListId, mokki.id);
+      expect(shownCustomListIds(), ['cabin']);
+    });
+
+    test('deletes a browsed custom list and keeps the active one', () async {
+      now = newYearsDay;
+      await startBloc([], lastUsedCustomListId: 'pihapinna');
+      await send(
+        ObservationListFilterChanged(
+          ObservationType.custom,
+          customListId: mokki.id,
+        ),
+      );
+      expect(bloc.state.canDeleteShownList, isTrue);
+
+      await send(const ObservationListShownListDeleted());
+
+      expect(bloc.state.customLists.map((list) => list.id), [pihapinna.id]);
+      expect(bloc.state.activeCustomListId, pihapinna.id);
+      expect(bloc.state.shownCustomListId, pihapinna.id);
+    });
+
+    test('clears the shown year of the yearly list only', () async {
+      now = newYearsDay;
+      await startBloc([
+        testObservation('this-year', DateTime(2027, 1, 1)),
+        lastYears,
+        testObservation('last-year-2', DateTime(2026, 6, 1), species: tikli),
+        testObservation(
+          'life',
+          DateTime(2026, 5, 1),
+          type: ObservationType.life,
+        ),
+        testObservation(
+          'home',
+          DateTime(2026, 5, 1),
+          type: ObservationType.custom,
+        ),
+      ]);
+      await selectYear(2026);
+
+      await send(const ObservationListShownListDeleted());
+
+      expect(remainingIds(), unorderedEquals(['this-year', 'life', 'home']));
+      expect(bloc.state.availableYears, [2027]);
+      expect(bloc.state.shownYear, 2027);
+      expect(customLists.current!.lists, hasLength(2));
+    });
+
+    test('clears the life list', () async {
+      now = newYearsDay;
+      await startBloc([
+        testObservation(
+          'life-1',
+          DateTime(2026, 5, 1),
+          type: ObservationType.life,
+        ),
+        testObservation(
+          'life-2',
+          DateTime(2027, 1, 1),
+          species: tikli,
+          type: ObservationType.life,
+        ),
+        lastYears,
+      ]);
+      await send(const ObservationListFilterChanged(ObservationType.life));
+
+      await send(const ObservationListShownListDeleted());
+
+      expect(remainingIds(), ['last-year']);
+      expect(bloc.state.canDeleteShownList, isFalse);
+    });
+
+    test('offers nothing to delete on an empty yearly list', () async {
+      now = newYearsDay;
+      await startBloc([lastYears]);
+
+      expect(bloc.state.canDeleteShownList, isFalse);
+      await send(const ObservationListShownListDeleted());
+      expect(remainingIds(), ['last-year']);
+    });
+  });
 }

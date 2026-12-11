@@ -13,6 +13,7 @@ void main() {
   final newYearsDay = DateTime(2027, 1, 1);
 
   late DateTime now;
+  late FakeObservationRepository repository;
 
   /// Shows the screen with one yearly observation made in 2026, and the
   /// custom lists [customLists].
@@ -20,7 +21,7 @@ void main() {
     WidgetTester tester, {
     List<CustomList>? customLists,
   }) async {
-    final repository = FakeObservationRepository([
+    repository = FakeObservationRepository([
       testObservation('last-year', DateTime(2026, 5, 1)),
     ]);
     await tester.pumpWidget(
@@ -286,5 +287,103 @@ void main() {
     await tester.pumpAndSettle();
 
     expectEmptyList(tester, year: 2027);
+  });
+
+  group('list menu', () {
+    const menuButton = Key('observationListMenu');
+    const deleteItem = Key('observationListMenuDeleteList');
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byKey(menuButton));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseDelete(WidgetTester tester) async {
+      await openMenu(tester);
+      await tester.tap(find.byKey(deleteItem));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('replaces the download icon with a menu', (tester) async {
+      now = newYearsEve;
+      await pumpScreen(tester);
+
+      expect(find.byIcon(Icons.download_rounded), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.menu),
+        ),
+        findsOneWidget,
+      );
+
+      await openMenu(tester);
+
+      expect(find.text('Tulosta .txt (Tekstitiedosto)'), findsOneWidget);
+      expect(find.text('Tulosta .json (Varmuuskopio)'), findsOneWidget);
+      expect(find.text('Poista lista'), findsOneWidget);
+    });
+
+    testWidgets('keeps the list when the delete is cancelled', (tester) async {
+      now = newYearsEve;
+      await pumpScreen(tester);
+
+      await chooseDelete(tester);
+      expect(
+        find.text('Poistetaanko lista "Vuodenpinnat 2026"?'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Peruuta'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(repository.getAll(), hasLength(1));
+      expect(find.text('Yhteensä: 1'), findsOneWidget);
+    });
+
+    testWidgets('clears the shown year once confirmed', (tester) async {
+      now = newYearsEve;
+      await pumpScreen(tester);
+
+      await chooseDelete(tester);
+      await tester.tap(find.text('Poista'));
+      await tester.pumpAndSettle();
+
+      expect(repository.getAll(), isEmpty);
+      expect(find.text('Yhteensä: 0'), findsOneWidget);
+      expect(find.text('Lista "Vuodenpinnat 2026" poistettu'), findsOneWidget);
+    });
+
+    testWidgets('deletes a custom list once confirmed', (tester) async {
+      now = newYearsDay;
+      await pumpScreen(tester);
+      await openListPicker(tester);
+      await tester.tap(find.text('Mökki').last);
+      await tester.pumpAndSettle();
+
+      await chooseDelete(tester);
+      expect(find.text('Poistetaanko lista "Mökki"?'), findsOneWidget);
+      await tester.tap(find.text('Poista'));
+      await tester.pumpAndSettle();
+
+      expect(shownList(tester), 'Pihapinna');
+      await openListPicker(tester);
+      expect(find.text('Mökki'), findsNothing);
+    });
+
+    testWidgets('offers no delete for an empty yearly list', (tester) async {
+      now = newYearsDay;
+      await pumpScreen(tester);
+
+      await openMenu(tester);
+
+      expect(
+        tester.widget<PopupMenuItem<Object?>>(find.byKey(deleteItem)).enabled,
+        isFalse,
+      );
+      await tester.tap(find.byKey(deleteItem), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
   });
 }

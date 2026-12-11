@@ -82,6 +82,26 @@ class CustomListRepository {
     _notify();
   }
 
+  /// Deletes the custom list [id]. If it was the active list, no list is
+  /// active afterwards. The list's observations are deleted separately, from
+  /// the observation repository.
+  Future<void> delete(String id) async {
+    await _ready;
+    if (!_lists.any((list) => list.id == id)) {
+      throw ArgumentError.value(id, 'id', 'No such custom list');
+    }
+    await _dbService.deleteCustomList(id);
+    if (id == _activeId) {
+      await _dbService.deleteSetting(DatabaseService.activeCustomListIdKey);
+      _activeId = null;
+    }
+    _lists = [
+      for (final list in _lists)
+        if (list.id != id) list,
+    ];
+    _notify();
+  }
+
   void dispose() {
     _controller.close();
   }

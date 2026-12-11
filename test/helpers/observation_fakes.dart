@@ -82,6 +82,12 @@ class FakeObservationRepository extends Fake implements ObservationRepository {
   }
 
   @override
+  Future<void> deleteObservations(Iterable<String> ids) async {
+    final idSet = ids.toSet();
+    replaceAll(_observations.where((obs) => !idSet.contains(obs.id)).toList());
+  }
+
+  @override
   void dispose() {
     _controller.close();
   }
@@ -119,6 +125,21 @@ class FakeDatabaseService extends Fake implements DatabaseService {
   Future<void> setSetting(String key, String value) async {
     _settings[key] = value;
   }
+
+  @override
+  Future<void> deleteCustomList(String id) async {
+    _customLists.removeWhere((row) => row['id'] == id);
+  }
+
+  @override
+  Future<void> deleteSetting(String key) async {
+    _settings.remove(key);
+  }
+
+  /// The ids of the stored custom lists.
+  List<String> get customListIds => [
+    for (final row in _customLists) row['id'] as String,
+  ];
 }
 
 /// A [CustomListRepository] on a [FakeDatabaseService]. It loads in a microtask,

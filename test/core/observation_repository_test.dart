@@ -31,6 +31,14 @@ class _FakeDatabaseService extends Fake implements DatabaseService {
 
   @override
   Future<List<Map<String, dynamic>>> getAllObservations() async => rows;
+
+  /// The ids each [deleteObservations] call was given.
+  final deletedIds = <Set<String>>[];
+
+  @override
+  Future<void> deleteObservations(Iterable<String> ids) async {
+    deletedIds.add(ids.toSet());
+  }
 }
 
 Map<String, dynamic> _row(String speciesId, {int day = 1}) {
@@ -49,10 +57,11 @@ Map<String, dynamic> _row(String speciesId, {int day = 1}) {
 ObservationRepository _createRepository(
   List<Map<String, dynamic>> rows, {
   Future<void>? speciesReady,
+  _FakeDatabaseService? databaseService,
 }) {
   final repository = ObservationRepository(
     speciesRepository: _FakeSpeciesRepository(speciesReady),
-    databaseService: _FakeDatabaseService(rows),
+    databaseService: databaseService ?? _FakeDatabaseService(rows),
   );
   addTearDown(repository.dispose);
   return repository;
@@ -140,6 +149,55 @@ void main() {
       ]);
       emissions.last.clear();
       expect(repository.getAll(), hasLength(3));
+    });
+  });
+
+  group('ObservationRepository.deleteObservations', () {
+    test('deletes the given observations with one update', () async {
+      final database = _FakeDatabaseService([
+        _row('121', day: 1),
+        _row('121', day: 2),
+        _row('121', day: 3),
+      ]);
+      final repository = _createRepository(
+        database.rows,
+        databaseService: database,
+      );
+      await _finishLoading();
+      final emissions = <List<Observation>>[];
+      final subscription = repository.watchAll().skip(1).listen(emissions.add);
+      addTearDown(subscription.cancel);
+      // Let the listener reach the live updates before deleting.
+      await _finishLoading();
+
+      await repository.deleteObservations([
+        '121-yearly-1',
+        '121-yearly-3',
+        'missing',
+      ]);
+      await _finishLoading();
+
+      expect(database.deletedIds, [
+        {'121-yearly-1', '121-yearly-3', 'missing'},
+      ]);
+      expect(repository.getAll().map((observation) => observation.id), [
+        '121-yearly-2',
+      ]);
+      expect(emissions, hasLength(1));
+    });
+
+    test('does nothing without ids', () async {
+      final database = _FakeDatabaseService([_row('121')]);
+      final repository = _createRepository(
+        database.rows,
+        databaseService: database,
+      );
+      await _finishLoading();
+
+      await repository.deleteObservations(const []);
+
+      expect(database.deletedIds, isEmpty);
+      expect(repository.getAll(), hasLength(1));
     });
   });
 }

@@ -9,7 +9,9 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/enums/observation_type.dart';
 import '../../../core/models/observation.dart';
 import '../../../shared/widgets/binoculars_icon.dart';
+import '../../export/services/observation_exporter.dart';
 import '../bloc/observation_list_bloc.dart';
+import '../widgets/delete_list_dialog.dart';
 import '../widgets/observation_list_item.dart';
 
 class ObservationListScreen extends StatelessWidget {
@@ -40,12 +42,8 @@ class ObservationListScreen extends StatelessWidget {
           tooltip: 'Lisää havainto',
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.download_rounded),
-            tooltip: 'Tulosta havainnot',
-            onPressed: () {
-              Navigator.of(context).pushNamed(AppRoutes.export);
-            },
+          BlocBuilder<ObservationListBloc, ObservationListState>(
+            builder: (context, state) => _ListMenu(state: state),
           ),
           IconButton(
             icon: const Icon(Icons.map_outlined),
@@ -63,6 +61,97 @@ class ObservationListScreen extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+enum _ListMenuAction { exportText, exportJson, deleteList }
+
+/// The app bar menu: the downloads of every observation and deleting the list
+/// the page shows.
+class _ListMenu extends StatelessWidget {
+  const _ListMenu({required this.state});
+
+  static const menuButtonKey = Key('observationListMenu');
+  static const exportTextItemKey = Key('observationListMenuExportText');
+  static const exportJsonItemKey = Key('observationListMenuExportJson');
+  static const deleteListItemKey = Key('observationListMenuDeleteList');
+
+  final ObservationListState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final errorColor = Theme.of(context).colorScheme.error;
+    return PopupMenuButton<_ListMenuAction>(
+      key: menuButtonKey,
+      icon: const Icon(Icons.menu),
+      tooltip: 'Valikko',
+      onSelected: (action) => _onSelected(context, action),
+      itemBuilder:
+          (context) => [
+            const PopupMenuItem(
+              key: exportTextItemKey,
+              value: _ListMenuAction.exportText,
+              child: ListTile(
+                leading: Icon(Icons.description),
+                title: Text('Tulosta .txt (Tekstitiedosto)'),
+              ),
+            ),
+            const PopupMenuItem(
+              key: exportJsonItemKey,
+              value: _ListMenuAction.exportJson,
+              child: ListTile(
+                leading: Icon(Icons.code),
+                title: Text('Tulosta .json (Varmuuskopio)'),
+              ),
+            ),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              key: deleteListItemKey,
+              value: _ListMenuAction.deleteList,
+              enabled: state.canDeleteShownList,
+              child: ListTile(
+                enabled: state.canDeleteShownList,
+                leading: Icon(Icons.delete_outline, color: errorColor),
+                title: Text(
+                  'Poista lista',
+                  style: TextStyle(color: errorColor),
+                ),
+              ),
+            ),
+          ],
+    );
+  }
+
+  Future<void> _onSelected(BuildContext context, _ListMenuAction action) async {
+    switch (action) {
+      case _ListMenuAction.exportText:
+        await ObservationExporter.exportText(context);
+      case _ListMenuAction.exportJson:
+        await ObservationExporter.exportJson(context);
+      case _ListMenuAction.deleteList:
+        await _confirmAndDelete(context);
+    }
+  }
+
+  Future<void> _confirmAndDelete(BuildContext context) async {
+    final choice = state.choiceFor(state.filterType);
+    final label =
+        state.filterType == ObservationType.yearly
+            ? '${choice.label} ${state.shownYear}'
+            : choice.label;
+    final confirmed = await DeleteListDialog.show(
+      context,
+      label: label,
+      observationCount: state.observationsInShownList.length,
+      keepsList: state.filterType != ObservationType.custom,
+    );
+    if (!confirmed || !context.mounted) return;
+    context.read<ObservationListBloc>().add(
+      const ObservationListShownListDeleted(),
+    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Lista "$label" poistettu')));
   }
 }
 

@@ -146,6 +146,18 @@ class DatabaseService {
     await db.delete('observations', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Deletes the observations with [ids] in one transaction. Ids that are not
+  /// in the database are ignored.
+  Future<void> deleteObservations(Iterable<String> ids) async {
+    if (ids.isEmpty) return;
+    final db = await database;
+    final batch = db.batch();
+    for (final id in ids) {
+      batch.delete('observations', where: 'id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
   /// Custom lists, oldest first.
   Future<List<Map<String, dynamic>>> getCustomLists() async {
     final db = await database;
@@ -155,6 +167,12 @@ class DatabaseService {
   Future<void> insertCustomList(Map<String, dynamic> customListMap) async {
     final db = await database;
     await db.insert('custom_lists', customListMap);
+  }
+
+  /// Deletes the custom list [id]. Its observations are not touched.
+  Future<void> deleteCustomList(String id) async {
+    final db = await database;
+    await db.delete('custom_lists', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<String?> getSetting(String key) async {
@@ -174,5 +192,10 @@ class DatabaseService {
       'key': key,
       'value': value,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteSetting(String key) async {
+    final db = await database;
+    await db.delete('settings', where: 'key = ?', whereArgs: [key]);
   }
 }

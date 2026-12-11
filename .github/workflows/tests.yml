@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -36,7 +36,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      # The Windows image has no unzip, which flutter-action needs to unpack
+      # the Flutter SDK.
+      - name: Install unzip
+        run: choco install unzip --no-progress -y
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

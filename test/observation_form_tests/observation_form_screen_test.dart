@@ -145,4 +145,35 @@ void main() {
     expect(mapCenter(tester).longitude, closeTo(_home.longitude, 1e-9));
     await closeForm(tester);
   });
+
+  testWidgets('saves where the crosshair is when saved right after a drag', (
+    tester,
+  ) async {
+    final bloc = await pumpForm(tester);
+
+    final map = find.byType(FlutterMap);
+    await tester.ensureVisible(map);
+    await tester.pump();
+    await tester.timedDrag(
+      map,
+      const Offset(-120, 80),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pump();
+    final crosshair = mapCenter(tester);
+    expect(crosshair, isNot(_elsewhere));
+    // The drag is still waiting for its debounce.
+    expect(bloc.state.position, _elsewhere);
+
+    await tester.tap(find.text('Tallenna'));
+    await tester.pump();
+    await tester.pump();
+
+    final saved = observations.getAll();
+    expect(saved, isNotEmpty);
+    for (final obs in saved) {
+      expect(obs.position, crosshair);
+    }
+    await closeForm(tester);
+  });
 }

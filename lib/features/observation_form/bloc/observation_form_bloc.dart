@@ -1,6 +1,8 @@
 // BLoC managing the state and logic of the observation input form.
 // Handles validation, duplicate prevention, and formatting before saving via ObservationRepository.
 
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:latlong2/latlong.dart';
@@ -26,10 +28,12 @@ class ObservationFormBloc
     required List<Species> selectedSpecies,
     LatLng? initialPosition,
     DateTime? initialTimestamp,
+    Duration municipalityLookupTimeout = const Duration(seconds: 3),
   }) : _observationRepository = observationRepository,
        _customListRepository = customListRepository,
        _locationService = locationService,
        _reverseGeocodingService = reverseGeocodingService,
+       _municipalityLookupTimeout = municipalityLookupTimeout,
        super(
          ObservationFormState(
            selectedSpecies: selectedSpecies,
@@ -56,6 +60,14 @@ class ObservationFormBloc
   final CustomListRepository _customListRepository;
   final LocationService _locationService;
   final ReverseGeocodingService _reverseGeocodingService;
+
+  /// How long saving waits for the municipality of a just moved location.
+  final Duration _municipalityLookupTimeout;
+
+  /// The latest municipality lookup, so saving can wait for it instead of
+  /// asking again.
+  LatLng? _lookupPosition;
+  Future<String?>? _lookup;
 
   Future<void> _onLocationRequested(
     ObservationFormLocationRequested event,
@@ -174,13 +186,7 @@ class ObservationFormBloc
     LatLng position,
     Emitter<ObservationFormState> emit,
   ) async {
-    String? municipality;
-    try {
-      municipality = await _reverseGeocodingService.lookupDescription(position);
-    } catch (_) {
-      municipality = null;
-    }
-    final trimmed = municipality?.trim();
+    final trimmed = await _municipalityOf(position);
 
     if (state.position != position) {
       return;
@@ -190,6 +196,34 @@ class ObservationFormBloc
     }
 
     emit(state.copyWith(municipality: trimmed));
+  }
+
+  /// Looks up the municipality of [position], sharing a lookup already
+  /// running for it. Failed lookups are not kept, so they can be retried.
+  Future<String?> _municipalityOf(LatLng position) {
+    if (_lookupPosition == position && _lookup != null) {
+      return _lookup!;
+    }
+    _lookupPosition = position;
+    final lookup =
+        _lookup = () async {
+          try {
+            final found = await _reverseGeocodingService.lookupDescription(
+              position,
+            );
+            return found?.trim();
+          } catch (_) {
+            return null;
+          }
+        }();
+    unawaited(
+      lookup.then((found) {
+        if ((found == null || found.isEmpty) && identical(_lookup, lookup)) {
+          _lookup = null;
+        }
+      }),
+    );
+    return lookup;
   }
 
   void _onLocationCleared(
@@ -304,6 +338,23 @@ class ObservationFormBloc
     }
 
     emit(state.copyWith(status: ObservationFormStatus.saving));
+
+    // The location may have just moved, and its municipality may still be
+    // on its way. Wait for it a while, but save without it if it is slow.
+    final position = state.position;
+    if (position != null && state.municipality == null) {
+      try {
+        final found = await _municipalityOf(
+          position,
+        ).timeout(_municipalityLookupTimeout);
+        if (found != null && found.isNotEmpty && state.position == position) {
+          emit(state.copyWith(municipality: found));
+        }
+      } on TimeoutException {
+        // Save without a municipality.
+      }
+    }
+
     try {
       // Haetaan kaikki jo tallennetut havainnot vertailua varten
       final allObservations = _observationRepository.getAll();

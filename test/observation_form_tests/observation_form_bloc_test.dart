@@ -29,28 +29,41 @@ class _FakeLocationService extends Fake implements LocationService {
   }
 }
 
+/// Answers municipality lookups from [answers], or with [pending] when set.
 class _FakeReverseGeocodingService extends Fake
     implements ReverseGeocodingService {
+  final answers = <LatLng, String>{};
+  Completer<String?>? pending;
+  final looked = <LatLng>[];
+
   @override
-  Future<String?> lookupDescription(LatLng position) async => null;
+  Future<String?> lookupDescription(LatLng position) async {
+    looked.add(position);
+    return pending?.future ?? answers[position];
+  }
 }
 
 void main() {
   late FakeObservationRepository observations;
   late CustomListRepository customLists;
   late _FakeLocationService locationService;
+  late _FakeReverseGeocodingService geocoding;
 
   Future<void> settle() => Future<void>.delayed(Duration.zero);
 
-  ObservationFormBloc createBloc({LatLng? initialPosition}) {
+  ObservationFormBloc createBloc({
+    LatLng? initialPosition,
+    Duration municipalityLookupTimeout = const Duration(seconds: 3),
+  }) {
     final bloc = ObservationFormBloc(
       observationRepository: observations,
       customListRepository: customLists,
       locationService: locationService,
-      reverseGeocodingService: _FakeReverseGeocodingService(),
+      reverseGeocodingService: geocoding,
       selectedSpecies: const [talitiainen],
       initialPosition: initialPosition,
       initialTimestamp: DateTime(2026, 6, 1),
+      municipalityLookupTimeout: municipalityLookupTimeout,
     );
     addTearDown(bloc.close);
     return bloc;
@@ -84,6 +97,7 @@ void main() {
   setUp(() async {
     observations = FakeObservationRepository();
     locationService = _FakeLocationService();
+    geocoding = _FakeReverseGeocodingService();
     customLists = fakeCustomListRepository(
       customLists: [pihapinna, mokki],
       activeCustomListId: 'pihapinna',
@@ -308,6 +322,76 @@ void main() {
       expect(locationService.calls, 1);
       expect(bloc.state.recenterCount, 1);
       expect(bloc.state.isLocating, isFalse);
+    });
+  });
+
+  group('saving right after the map moved', () {
+    const start = LatLng(60.17, 24.94);
+    const moved = LatLng(61.5, 23.8);
+
+    test('saves at the new location with its municipality', () async {
+      geocoding.answers[moved] = ' Tampere ';
+      final bloc = createBloc(initialPosition: start);
+      await settle();
+
+      bloc
+        ..add(const ObservationFormLocationChanged(moved))
+        ..add(const ObservationFormSubmitted());
+      await settle();
+      await settle();
+
+      expect(bloc.state.status, ObservationFormStatus.success);
+      final saved = observations.getAll();
+      expect(saved, isNotEmpty);
+      for (final obs in saved) {
+        expect(obs.position, moved);
+        expect(obs.municipality, 'Tampere');
+      }
+      // Saving waited for the lookup the move started, not a second one.
+      expect(geocoding.looked, [moved]);
+    });
+
+    test('saves without a municipality when its lookup is slow', () async {
+      geocoding.pending = Completer<String?>();
+      final bloc = createBloc(
+        initialPosition: start,
+        municipalityLookupTimeout: const Duration(milliseconds: 10),
+      );
+      await settle();
+
+      bloc
+        ..add(const ObservationFormLocationChanged(moved))
+        ..add(const ObservationFormSubmitted());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await settle();
+
+      expect(bloc.state.status, ObservationFormStatus.success);
+      final saved = observations.getAll();
+      expect(saved, isNotEmpty);
+      for (final obs in saved) {
+        expect(obs.position, moved);
+        expect(obs.municipality, isNull);
+      }
+
+      geocoding.pending!.complete('Tampere');
+      await settle();
+    });
+
+    test('saves without a municipality when its lookup fails', () async {
+      final bloc = createBloc(initialPosition: start);
+      await settle();
+
+      bloc
+        ..add(const ObservationFormLocationChanged(moved))
+        ..add(const ObservationFormSubmitted());
+      await settle();
+      await settle();
+
+      expect(bloc.state.status, ObservationFormStatus.success);
+      for (final obs in observations.getAll()) {
+        expect(obs.position, moved);
+        expect(obs.municipality, isNull);
+      }
     });
   });
 }

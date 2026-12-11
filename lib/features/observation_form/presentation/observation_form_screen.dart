@@ -68,6 +68,17 @@ class _ObservationFormScreenState extends State<ObservationFormScreen> {
     }
   }
 
+  /// Saves the observation. A map move still waiting for its debounce is
+  /// sent first, so the observation is saved where the crosshair is now.
+  void _submit(BuildContext context) {
+    final bloc = context.read<ObservationFormBloc>();
+    if (_mapMoveDebounce?.isActive ?? false) {
+      _mapMoveDebounce!.cancel();
+      bloc.add(ObservationFormLocationChanged(_mapController.camera.center));
+    }
+    bloc.add(const ObservationFormSubmitted());
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiBlocListener(
@@ -347,12 +358,7 @@ class _ObservationFormScreenState extends State<ObservationFormScreen> {
               return SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed:
-                      state.isSaving
-                          ? null
-                          : () => context.read<ObservationFormBloc>().add(
-                            const ObservationFormSubmitted(),
-                          ),
+                  onPressed: state.isSaving ? null : () => _submit(context),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF57BF32),
                     foregroundColor: Colors.white,

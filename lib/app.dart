@@ -22,11 +22,24 @@ class TikliApp extends StatefulWidget {
     required this.observationRepository,
     required this.speciesRepository,
     required this.customListRepository,
+    this.locationService,
+    this.reverseGeocodingService,
+    this.locationPermissionService,
   });
 
   final ObservationRepository observationRepository;
   final SpeciesRepository speciesRepository;
   final CustomListRepository customListRepository;
+
+  /// Finds the user's location. Defaults to the device's GPS.
+  final LocationService? locationService;
+
+  /// Names the place of a location. Defaults to OpenStreetMap Nominatim. The
+  /// app disposes only a service it created itself.
+  final ReverseGeocodingService? reverseGeocodingService;
+
+  /// Asks for the location permission at startup. Defaults to the device's.
+  final LocationPermissionService? locationPermissionService;
 
   @override
   State<TikliApp> createState() => _TikliAppState();
@@ -37,6 +50,7 @@ class _TikliAppState extends State<TikliApp> {
   late final LocationPermissionService _locationPermissionService;
   late final LocationService _locationService;
   late final ReverseGeocodingService _reverseGeocodingService;
+  late final bool _ownsReverseGeocodingService;
 
   @override
   void initState() {
@@ -45,9 +59,12 @@ class _TikliAppState extends State<TikliApp> {
       observationRepository: widget.observationRepository,
       customListRepository: widget.customListRepository,
     );
-    _locationPermissionService = LocationPermissionService();
-    _locationService = LocationService();
-    _reverseGeocodingService = ReverseGeocodingService();
+    _locationPermissionService =
+        widget.locationPermissionService ?? LocationPermissionService();
+    _locationService = widget.locationService ?? LocationService();
+    _ownsReverseGeocodingService = widget.reverseGeocodingService == null;
+    _reverseGeocodingService =
+        widget.reverseGeocodingService ?? ReverseGeocodingService();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _locationPermissionService.ensurePermission();
     });
@@ -55,7 +72,9 @@ class _TikliAppState extends State<TikliApp> {
 
   @override
   void dispose() {
-    _reverseGeocodingService.dispose();
+    if (_ownsReverseGeocodingService) {
+      _reverseGeocodingService.dispose();
+    }
     widget.observationRepository.dispose();
     widget.customListRepository.dispose();
     super.dispose();

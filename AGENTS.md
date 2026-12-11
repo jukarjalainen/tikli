@@ -51,6 +51,7 @@ flutter build windows         # Windows executable
 ### Testing & Analysis
 ```bash
 flutter test                   # Run all tests
+flutter test integration_test -d windows  # End-to-end tests on a device (integration_test/)
 flutter analyze               # Static analysis
 flutter doctor                # Environment check
 ```
@@ -122,6 +123,7 @@ provider: ^6.0.0               # State management
 
 ### Testing
 - For every new feature, suggest a corresponding widget test and unit test for the business logic.
+- For a new or changed user flow, add or update a scenario in `integration_test/app_e2e_test.dart`, written with the steps in `integration_test/support/tikli_robot.dart`.
 - Use `WidgetTester` for widget tests
 - `pumpWidget()` to build widgets
 - `pump()` to trigger frames after interactions

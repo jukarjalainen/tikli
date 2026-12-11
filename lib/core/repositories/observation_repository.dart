@@ -142,6 +142,19 @@ class ObservationRepository {
     }
   }
 
+  /// Deletes every observation with one of [ids], with a single update to
+  /// [watchAll] listeners.
+  Future<void> deleteObservations(Iterable<String> ids) async {
+    final idSet = ids.toSet();
+    if (idSet.isEmpty) return;
+    final initialLength = _observations.length;
+    await _dbService.deleteObservations(idSet);
+    _observations.removeWhere((observation) => idSet.contains(observation.id));
+    if (_observations.length != initialLength) {
+      _notify();
+    }
+  }
+
   void _notify() {
     _observations.sort((a, b) {
       if (a.timestamp == null && b.timestamp == null) return 0;

@@ -30,6 +30,7 @@ class ObservationListBloc
     on<ObservationListFilterChanged>(_onFilterChanged);
     on<ObservationListYearCheckRequested>(_onYearCheckRequested);
     on<ObservationListObservationDeleted>(_onObservationDeleted);
+    on<ObservationListShownListDeleted>(_onShownListDeleted);
   }
 
   final ObservationRepository _observationRepository;
@@ -76,6 +77,8 @@ class ObservationListBloc
     final next = state.copyWith(
       customLists: event.snapshot.lists,
       activeCustomListId: event.snapshot.activeId,
+      // The active list was deleted.
+      clearActiveCustomList: event.snapshot.activeId == null,
       // A newly chosen active list is shown right away.
       clearSelectedCustomList: activeChanged,
     );
@@ -147,6 +150,23 @@ class ObservationListBloc
     Emitter<ObservationListState> emit,
   ) async {
     await _observationRepository.deleteObservation(event.id);
+  }
+
+  Future<void> _onShownListDeleted(
+    ObservationListShownListDeleted event,
+    Emitter<ObservationListState> emit,
+  ) async {
+    if (!state.canDeleteShownList) return;
+    final customListId =
+        state.filterType == ObservationType.custom
+            ? state.shownCustomListId
+            : null;
+    await _observationRepository.deleteObservations([
+      for (final observation in state.observationsInShownList) observation.id,
+    ]);
+    if (customListId != null) {
+      await _customListRepository.delete(customListId);
+    }
   }
 
   @override

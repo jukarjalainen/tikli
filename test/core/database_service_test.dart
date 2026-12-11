@@ -125,4 +125,39 @@ void main() {
       );
     },
   );
+
+  test('deletes the given observations and leaves the rest', () async {
+    final service = openService();
+    for (final id in ['a', 'b', 'c']) {
+      await service.insertObservation({
+        'id': id,
+        'speciesId': 'tikli',
+        'type': 'life',
+      });
+    }
+
+    await service.deleteObservations(['a', 'c', 'missing']);
+    await service.deleteObservations(const []);
+
+    expect((await service.getAllObservations()).map((row) => row['id']), ['b']);
+  });
+
+  test('deletes a custom list and a setting', () async {
+    final service = openService();
+    for (final id in ['a', 'b']) {
+      await service.insertCustomList(
+        CustomList(id: id, name: id, createdAt: DateTime(2100)).toMap(),
+      );
+    }
+    await service.setSetting(DatabaseService.activeCustomListIdKey, 'a');
+
+    await service.deleteCustomList('a');
+    await service.deleteSetting(DatabaseService.activeCustomListIdKey);
+
+    expect((await service.getCustomLists()).map((row) => row['id']), ['b']);
+    expect(
+      await service.getSetting(DatabaseService.activeCustomListIdKey),
+      isNull,
+    );
+  });
 }

@@ -505,7 +505,7 @@ void main() {
       robot.expectListHolds([varis]);
 
       await robot.deleteShownList();
-      expect(robot.listChoices, [yearlyList, lifeList, 'Pihapinna']);
+      await robot.waitForListChoices([yearlyList, lifeList, 'Pihapinna']);
       expect(
         harness.observations.getAll().where(
           (o) => o.type == ObservationType.custom,
@@ -552,6 +552,7 @@ void main() {
         'Poistetaanko lista "$yearlyList $thisYear"?',
       );
       await robot.confirmDeletingList();
+      await robot.waitForListCount(0);
 
       // The yearly list stays, empty, and its map has no observations.
       expect(robot.listChoices, contains(yearlyList));

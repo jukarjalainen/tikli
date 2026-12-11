@@ -73,6 +73,7 @@ class TikliHarness {
       geocodingService: geocoding,
       databaseService: _database,
     );
+    final customLists = CustomListRepository(databaseService: _database);
     await _tester.pumpWidget(
       TikliApp(
         // A new key, so a restart builds a new app instead of updating the
@@ -80,12 +81,26 @@ class TikliHarness {
         key: UniqueKey(),
         observationRepository: _observations,
         speciesRepository: species,
-        customListRepository: CustomListRepository(databaseService: _database),
+        customListRepository: customLists,
         locationService: FakeLocationService(),
         reverseGeocodingService: geocoding,
         locationPermissionService: NoopLocationPermissionService(),
       ),
     );
+    // The observation form takes the custom lists once, when it opens, so a
+    // form opened before they have loaded has none. On a slow machine the
+    // tests are quick enough for that; a person is not.
+    await _pumpUntil(() => customLists.current != null);
+  }
+
+  Future<void> _pumpUntil(bool Function() condition) async {
+    final end = DateTime.now().add(const Duration(seconds: 20));
+    while (!condition()) {
+      if (DateTime.now().isAfter(end)) {
+        throw TestFailure('Timed out waiting for the custom lists to load');
+      }
+      await _tester.pump(const Duration(milliseconds: 50));
+    }
   }
 
   /// Unmounts the app, which disposes its repositories, and closes the

@@ -2,6 +2,7 @@
 // story: pick species, fill in the observation form, look at the lists and the
 // map. Each step waits until the app has caught up.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -486,6 +487,26 @@ class TikliRobot {
     await _tap(find.byKey(const Key('deleteListCancelButton')));
     await pumpUntilGone(_deleteListDialog);
   }
+
+  /// Waits until the observations page offers exactly the lists [names]. The
+  /// page tells a delete is done before the database is, so wait for this.
+  Future<void> waitForListChoices(List<String> names) async {
+    final end = DateTime.now().add(_timeout);
+    while (!listEquals(listChoices, names)) {
+      if (DateTime.now().isAfter(end)) {
+        throw TestFailure(
+          'Timed out waiting for the lists $names, '
+          'the page offers $listChoices',
+        );
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Waits until the open list counts [count] species.
+  Future<void> waitForListCount(int count) => pumpUntil(
+    find.descendant(of: _listArea, matching: find.text('Yhteensä: $count')),
+  );
 
   /// Deletes the list open on the observations page.
   Future<void> deleteShownList() async {
